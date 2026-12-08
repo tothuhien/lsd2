@@ -283,7 +283,6 @@ bool computeIC_bootstraps(InputOutputStream *io, Pr* pr,Node** nodes,double* &T_
     io->inBootstrapTree->seekg(0);
     Pr* pr_bootstrap = new Pr(pr->nbINodes,pr->nbBranches);
     pr_bootstrap->copy(pr);
-    double median_rate = pr->rho_min;
     double br=0;
     bool unique = true;
     for (int y = 0; y< pr->nbBootstrap; y++){
@@ -317,7 +316,7 @@ bool computeIC_bootstraps(InputOutputStream *io, Pr* pr,Node** nodes,double* &T_
             computeVariance(pr_bootstrap,nodes_bootstrap);
             if (pr->rttRoot) estimate_root_rtt_residual(pr_bootstrap,nodes_bootstrap,-1,false);
             if (pr->estimate_root=="" || pr->estimate_root=="k") constraintConsistent = initConstraint(pr_bootstrap, nodes_bootstrap);
-            if (pr->e>0) calculateOutliers(pr_bootstrap,nodes_bootstrap,median_rate,false);
+            if (pr->e>0) calculateOutliers(pr_bootstrap,nodes_bootstrap,false);
             if (pr->splitExternal) splitExternalBranches(pr_bootstrap,nodes_bootstrap);
             if (pr->constraint) imposeMinBlen(*(io->outResult),pr_bootstrap,nodes_bootstrap,minB,false);
         } else{

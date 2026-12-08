@@ -1257,8 +1257,7 @@ int estimate_root_without_constraint_local_rooted(Pr* &pr,Node** &nodes){
         myExit("There's conflict or not enough information in the input temporal constraints.\n");
     }
     if (pr->verbose) {
-        if (r==s1 || r==s2) cout<<"The new root is on the original branch."<<endl;
-        else cout<<"The new root is on the branch "<<r<<endl;
+        cout<<"The new root is on the branch "<<r<<endl;
     }
     delete[] cv;
     for (int i=0;i<pr->nbBranches+1;i++) delete nodes_new[i];
@@ -1349,14 +1348,15 @@ int estimate_root_without_constraint_rooted(Pr* &pr,Node** &nodes){
         myExit("There's conflict or not enough information in the input temporal constraints.\n");
     }
     if (pr->verbose) {
-        if (r==s1 || r==s2) cout<<"The new root is on the original branch."<<endl;
-        else cout<<"The new root is on the branch "<<r<<endl;
+        cout<<"The new root is on the branch "<<r<<endl;
     }
     for (int i=0;i<pr->nbBranches+1;i++) delete nodes_new[i];
     delete[] nodes_new;
     for (int i=1; i<=pr->ratePartition.size(); i++) {
         pr->multiplierRate[i] = multiplier[i];
     }
+    pr->rhoUpper = 0;
+    pr->rhoLower = 0;
     delete[] multiplier;
     return r;
 }
@@ -1467,8 +1467,7 @@ int estimate_root_with_constraint_local_rooted(Pr* &pr,Node** &nodes){
         myExit("There's conflict or not enough information in the input temporal constraints.\n");
     }
     if (pr->verbose) {
-        if (r==s1 || r==s2) cout<<"The new root is on the original branch."<<endl;
-        else cout<<"The new root is on the branch "<<r<<endl;
+        cout<<"The new root is on the branch "<<r<<endl;
     }
     delete[] cv;
     for (int i=0;i<pr->nbBranches+1;i++) delete nodes_new[i];
@@ -1484,14 +1483,17 @@ int estimate_root_with_constraint_fast_rooted(Pr* &pr,Node** &nodes){
     //P: rooted tree, oublier la racine, recherche la nouvelle racine sur toutes les branches
     /////////////estimate root on all branches with QPD algorithm for rooted tree////////////////////////////////////////////////////////////
     //cout<<"Re-estimating the root with constraints on all branches using fast method."<<endl;
-    if (pr->verbose) cout<<"Pre-estimating the position of the root without using temporal constraints ..."<<endl;
-    int r=estimate_root_without_constraint_rooted(pr,nodes);
+    //if (pr->verbose) cout<<"Pre-estimating the position of the root without using temporal constraints ..."<<endl;
+    //int r=estimate_root_without_constraint_rooted(pr,nodes);
+    cout<<"Pre-estimating the position of the root using rtt regression ..."<<endl;
+    int r=estimate_root_rtt_residual(pr,nodes,-1,true);
+    cout<<"The pre-estimated root is on the branch "<<r<<endl;
     vector<int>::iterator iter=nodes[0]->suc.begin();
     int s01=(*iter);
     iter++;
     int s02=(*iter);
     double* multiplier = new double[pr->ratePartition.size()+1];
-    if (pr->verbose) cout<<"Re-estimating the position of the root with temporal constraints around the pre-estimated root ..."<<endl;
+    cout<<"Re-estimating the position of the root with temporal constraints around the pre-estimated root ..."<<endl;
     vector<double> originalD;
     for (int i=0;i<=pr->nbBranches;i++){
         originalD.push_back(nodes[i]->D);
@@ -1503,22 +1505,24 @@ int estimate_root_with_constraint_fast_rooted(Pr* &pr,Node** &nodes){
         int* tab = new int[pr->nbBranches+1];
         double br=0;
         double* cv = new double[pr->nbBranches+1];
-        for (int i=0;i<=pr->nbBranches;i++) cv[i]=0;
+        for (int j=0;j<=pr->nbBranches;j++) cv[j]=0;
         if (pr->verbose) cout<<"Optimizing the root position on the branch "<<r<<" ... ";
-        bool bl=reroot_rootedtree(br,r,s01,s02,pr,nodes,nodes_new,P_ref,tab);
+        std::vector<bool> visited(pr->nbBranches,false);
+        visited[r] = true;
+        bool bl=reroot_rootedtree(br,r,s01,s02,pr,nodes,nodes_new);
         if (bl){
-            for (int i=pr->nbINodes;i<=pr->nbBranches;i++){
-                if (nodes_new[i]->type=='p') nodes_new[i]->D = originalD[i];
+            for (int j=pr->nbINodes;j<=pr->nbBranches;j++){
+                if (nodes_new[j]->type=='p') nodes_new[j]->D = originalD[j];
             }
-            bool consistent=with_constraint_active_set_lambda_multirates(false,br,pr,nodes_new,true);
+            bool consistent=with_constraint_active_set_lambda(false,br,pr,nodes_new);
             if (consistent){
                 cv[r]=pr->objective;
                 if (pr->verbose){
                     cout<<"objective function: "<<cv[r]<<", rate: "<<pr->rho<<" root: "<<nodes_new[0]->D<<"\n";
                 }
                 phi1=cv[r];
-                for (int i=1; i<=pr->ratePartition.size(); i++) {
-                    multiplier[i] = pr->multiplierRate[i];
+                for (int j=1; j<=pr->ratePartition.size(); j++) {
+                    multiplier[j] = pr->multiplierRate[j];
                 }
             }
             else{
@@ -1528,77 +1532,52 @@ int estimate_root_with_constraint_fast_rooted(Pr* &pr,Node** &nodes){
         else{
             if (pr->verbose) cout<<"Ignoring due to conflict or not enough information in the input temporal constraints.\n";
         }
-        list<int> next;
-        int* Suc1_ref = new int[pr->nbINodes];
-        int* Suc2_ref = new int[pr->nbINodes];
-        computeSuc(P_ref,Suc1_ref,Suc2_ref,pr->nbBranches+1,pr->nbINodes);
-        int s1=Suc1_ref[0];
-        int s2=Suc2_ref[0];
-        if (s1<pr->nbINodes){
-            next.push_back(Suc1_ref[s1]);
-            next.push_back(Suc2_ref[s1]);
-        }
-        if (s2<pr->nbINodes){
-            next.push_back(Suc1_ref[s2]);
-            next.push_back(Suc2_ref[s2]);
-        }
+        std::vector<bool> inNext(pr->nbBranches, false);
+        list<int> next = computeNeighbors(r,pr->nbINodes,nodes,inNext,visited,pr->diameter);
         while (!next.empty()){
             int i = next.back();
-            int e = tab[i];
-            for (int i=pr->nbINodes; i<=pr->nbBranches; i++) {
-                nodes_new[i]->status=nodes[i]->status;
+            for (int j=pr->nbINodes; j<=pr->nbBranches; j++) {
+                nodes_new[j]->status=nodes[j]->status;
             }
-            if (pr->verbose) cout<<"Optimizing the root position on the branch "<<e<<" ... ";
-            bl=reroot_rootedtree(br,e,s01,s02,pr,nodes,nodes_new);
+            if (pr->verbose) cout<<"Optimizing the root position on the branch "<<i<<" ... ";
+            visited[i] = true;
+            bl=reroot_rootedtree(br,i,s01,s02,pr,nodes,nodes_new);
             if (bl){
-                for (int i=pr->nbINodes;i<=pr->nbBranches;i++){
-                    if (nodes_new[i]->type=='p') nodes_new[i]->D = originalD[i];
+                for (int j=pr->nbINodes;j<=pr->nbBranches;j++){
+                    if (nodes_new[j]->type=='p') nodes_new[j]->D = originalD[j];
                 }
-                bool consistent=with_constraint_active_set_lambda_multirates(false,br,pr,nodes_new,true);
+                bool consistent=with_constraint_active_set_lambda(false,br,pr,nodes_new);
                 if (consistent){
-                    cv[e]=pr->objective;
+                    cv[i]=pr->objective;
                     if (pr->verbose){
-                        cout<<"objective function: "<<cv[e]<<", rate: "<<pr->rho<<" root: "<<nodes_new[0]->D<<"\n";
+                        cout<<"objective function: "<<cv[i]<<", rate: "<<pr->rho<<" root: "<<nodes_new[0]->D<<"\n";
                     }
-                    if (cv[e]<cv[tab[P_ref[i]]]+1e-10 || r==0){
-                        if (i<pr->nbINodes){
-                            next.push_back(Suc1_ref[i]);
-                            next.push_back(Suc2_ref[i]);
-                        }
-                        if (cv[i]<phi1 || r==0){
-                            phi1=cv[e];r=e;
-                            for (int i=1; i<=pr->ratePartition.size(); i++) {
-                                multiplier[i] = pr->multiplierRate[i];
-                            }
-                        }
+                    if (cv[i]<phi1 || r==0){
+                          list<int> neighbors = computeNeighbors(i,pr->nbINodes,nodes,inNext,visited,pr->diameter);
+                          next.insert(next.end(), neighbors.begin(), neighbors.end());
+                          phi1=cv[i];r=i;
+                          for (int j=1; j<=pr->ratePartition.size(); j++) {
+                                multiplier[j] = pr->multiplierRate[j];
+                          }
                     }
                 }
                 else{
                     if (pr->verbose) cout<<"Ignoring due to conflict or not enough information in the input temporal constraints.\n";
-                    if (i<pr->nbINodes){
-                        next.push_back(Suc1_ref[i]);
-                        next.push_back(Suc2_ref[i]);
-                    }
+                    /*list<int> neighbors = computeNeighbors(i,pr->nbINodes,nodes,visited,pr->diameter);
+                    next.insert(next.end(), neighbors.begin(), neighbors.end());*/
                 }
             }
             else{
                 if (pr->verbose) cout<<"Ignoring due to conflict or not enough information in the input temporal constraints.\n";
-                if (i<pr->nbINodes){
-                    next.push_back(Suc1_ref[i]);
-                    next.push_back(Suc2_ref[i]);
-                }
+                /*list<int> neighbors = computeNeighbors(i,pr->nbINodes,nodes,visited,pr->diameter);
+                next.insert(next.end(), neighbors.begin(), neighbors.end());*/
             }
             next.remove(i);
         }
-        if (pr->verbose) {
-            if (r==s01 || r==s02) cout<<"The new root is on the original branch."<<endl;
-            else cout<<"The new root is on the branch "<<r<<endl;
-        }
+        cout<<"The new root is on the branch "<<r<<endl;
         delete[] cv;
         delete[] P_ref;
         delete[] tab;
-        delete[] Suc1_ref;
-        delete[] Suc2_ref;
         for (int i=0;i<pr->nbBranches+1;i++) delete nodes_new[i];
         delete[] nodes_new;
         for (int i=1; i<=pr->ratePartition.size(); i++) {
@@ -1632,7 +1611,7 @@ int estimate_root_with_constraint_rooted(Pr* &pr,Node** &nodes){
         for (int i=pr->nbINodes;i<=pr->nbBranches;i++){
             if (nodes_new[i]->type=='p') nodes_new[i]->D = originalD[i];
         }
-        bool consistent=with_constraint_active_set_lambda_multirates(false,br,pr,nodes_new,true);
+        bool consistent=with_constraint_active_set_lambda(false,br,pr,nodes_new);
         if (consistent){
             if (pr->verbose) cout<<"objective function: "<<pr->objective<<", rate: "<<pr->rho<<"\n";
             r=y;
@@ -1659,7 +1638,7 @@ int estimate_root_with_constraint_rooted(Pr* &pr,Node** &nodes){
             for (int i=pr->nbINodes;i<=pr->nbBranches;i++){
                 if (nodes_new[i]->type=='p') nodes_new[i]->D = originalD[i];
             }
-            bool consistent=with_constraint_active_set_lambda_multirates(false,br,pr,nodes_new,true);
+            bool consistent=with_constraint_active_set_lambda(false,br,pr,nodes_new);
             if (consistent){
                 phi=pr->objective;
                 if (pr->verbose) {
@@ -1686,8 +1665,7 @@ int estimate_root_with_constraint_rooted(Pr* &pr,Node** &nodes){
         myExit("There's conflict or not enough information in the input temporal constraints.\n");
     }
     if (pr->verbose) {
-        if (r==s1 || r==s2) cout<<"The new root is on the original branch."<<endl;
-        else cout<<"The new root is on the branch "<<r<<endl;
+        cout<<"The new root is on the branch "<<r<<endl;
     }
     for (int i=0;i<pr->nbBranches+1;i++) delete nodes_new[i];
     delete[] nodes_new;
@@ -2160,7 +2138,7 @@ bool rttBestOnBranch(const RttStats& below, const RttStats& out, double l, doubl
 
 }
 
-int estimate_root_rtt_residual(Pr* pr, Node** &nodes, int forcedBranch, bool verbose) {
+int estimate_root_rtt_residual(Pr* pr, Node** &nodes, int forcedBranch,bool verbose) {
     if (nodes[0]->suc.size() != 2) {
         myExit("Rooting by root-to-tip regression requires a binary root.\n");
     }
@@ -2265,36 +2243,5 @@ int estimate_root_rtt_residual(Pr* pr, Node** &nodes, int forcedBranch, bool ver
     }
     // reroot on the selected branch and place the root at the optimal position
     int r = best.node;
-    double x = best.x;
-    Node** nodes_new = cloneLeaves(pr, nodes, 0);
-    double br = 0;
-    reroot_rootedtree(br, r, s1, s2, pr, nodes, nodes_new);
-    int other;
-    if (r == s1 || r == s2) {
-        other = (r == s1) ? s2 : s1;    // br is the merged length B[s1]+B[s2]
-        x = min(x, br);
-    } else {
-        other = nodes[r]->P;            // br is B[r]
-    }
-    nodes_new[r]->B = x;
-    nodes_new[other]->B = max(0., br - x);
-    computeVariance(pr, nodes_new);
-    for (int i = 0; i <= pr->nbBranches; i++) delete nodes[i];
-    delete[] nodes;
-    nodes = nodes_new;
-    if (r == s2) r = s1;                 // same branch of the unrooted tree, keep one label
-    if (verbose) {
-        double r2 = (best.cdd > 0) ? best.cdt*best.cdt/(Ctt*best.cdd) : 0;
-        double tRoot = meanT - best.meanD/best.slope;    // date where the regression line crosses d=0
-        std::ostringstream oss;
-        oss<<"- Root estimated by root-to-tip regression (residual minimisation) using "<<(int)N<<" dated tips:\n";
-        oss<<" root placed on a branch of length "<<br<<", at distances "<<nodes[best.node]->B<<" and "<<nodes[other]->B;
-        if (best.node >= pr->nbINodes) oss<<" from tip "<<nodes[best.node]->L<<" and its sibling";
-        oss<<",\n";
-        oss<<" regression "<<(fixedSlope ? "with fixed rate " : "rate ")<<best.slope<<", root date "<<tRoot
-           <<", R^2 "<<r2<<", residual sum of squares "<<best.rss<<"\n";
-        pr->resultMessage.push_back(oss.str());
-        cout<<oss.str();
-    }
     return r;
 }

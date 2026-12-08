@@ -795,6 +795,12 @@ bool with_constraint_active_set(Pr* pr,Node** &nodes,int whichStartingPoint){
     //this methods implements the QPD algorithm (active set method)
     list<int> active_set;
     bool consistent=starting_pointQP(pr,nodes,active_set,whichStartingPoint);
+    for (int i=1;i<=pr->nbBranches;i++){
+      if(nodes[i]->D-nodes[nodes[i]->P]->D < nodes[i]->minblen){
+        cout<<i<<" ";
+      }
+    }
+    cout<<endl;
     if (consistent){
         list<double> lambda;
         double* dir = new double[pr->nbBranches+1];
@@ -960,9 +966,9 @@ bool without_constraint_multirates(Pr* pr,Node** nodes,bool reassign){
     if (!val) return false;
     if (pr->ratePartition.size()>0) {
         if (pr->verbose){
-            printf("ROUND 0 , objective function %.15e , rate %.15f , other_rates ",pr->objective,pr->rho);
+            printf("ROUND 0 , objective function %.10f , rate %.10f , other_rates ",pr->objective,pr->rho);
             for (int r=1; r<=pr->ratePartition.size(); r++) {
-                printf(" %.15f",pr->rho*pr->multiplierRate[r]);
+                printf("%s: %.10f, ",pr->ratePartition[r-1]->name.c_str(),pr->rho*pr->multiplierRate[r]);
             }
             cout<<endl;
         }
@@ -989,20 +995,16 @@ bool without_constraint_multirates(Pr* pr,Node** nodes,bool reassign){
                 nodes[r]->V = V[r]/m/m;
             }
             val = without_constraint_active_set(false,pr,nodes);
-            if (pr->verbose){
-                for (int i=1;i<pr->multiplierRate.size();i++) cout<<pr->multiplierRate[i]<<" ";
-                cout<<pr->rho<<endl;
-            }
             cont = val && (abs((old_rho-pr->rho)/pr->rho) >= 1e-5);
             for (int r=1; r<=pr->ratePartition.size(); r++) {
                 cont = cont || (pr->multiplierRate[r]>0 && abs((old_multi[r]*old_rho-pr->multiplierRate[r]*pr->rho)/pr->multiplierRate[r]/pr->rho)>=1e-5);
             }
             if (pr->verbose){
-                printf("ROUND %d , objective function %.15e , rate %.15f , other_rates ",i,pr->objective,pr->rho);
+                printf("ROUND %d , objective function %.10f , rate %.10f , other_rates ",i,pr->objective,pr->rho);
                 for (int r=1; r<=pr->ratePartition.size(); r++) {
-                    printf(" %.15f",pr->rho*pr->multiplierRate[r]);
+                    printf("%s: %.10f, ",pr->ratePartition[r-1]->name.c_str(),pr->rho*pr->multiplierRate[r]);
                 }
-                printf(", diff %.15f",abs((old_rho-pr->rho)/pr->rho));
+                printf(" diff %.10f",abs((old_rho-pr->rho)/pr->rho));
                 cout<<endl;
             }
             i++;
@@ -1068,9 +1070,9 @@ bool with_constraint_multirates(Pr* pr,Node** nodes,bool reassign){
     if (!val) return false;
     if (pr->ratePartition.size()>0) {
         if (pr->verbose){
-            printf("ROUND 0 , objective function %.15e , rate %.15f , other_rates ",pr->objective,pr->rho);
+            printf("ROUND 0 , objective function %.10f , rate %.10f , other_rates ",pr->objective,pr->rho);
             for (int r=1; r<=pr->ratePartition.size(); r++) {
-                printf(" %.15f",pr->rho*pr->multiplierRate[r]);
+                printf("%s: %.10f, ",pr->ratePartition[r-1]->name.c_str(),pr->rho*pr->multiplierRate[r]);
             }
             cout<<endl;
         }
@@ -1099,28 +1101,24 @@ bool with_constraint_multirates(Pr* pr,Node** nodes,bool reassign){
             }
             if (!bl) {
                 val = with_constraint_active_set(false,pr,nodes);
-                bl = abs((old_rho-pr->rho)/pr->rho)<=1e-4;
+                bl = abs((old_rho-pr->rho)/pr->rho)<=1e-5;
                 for (int r=1; r<=pr->ratePartition.size(); r++) {
-                    bl = bl && (pr->multiplierRate[r]<0 || abs((old_multi[r]*old_rho-pr->multiplierRate[r]*pr->rho)/pr->multiplierRate[r]/pr->rho)<=1e-4);
+                    bl = bl && (pr->multiplierRate[r]<0 || abs((old_multi[r]*old_rho-pr->multiplierRate[r]*pr->rho)/pr->multiplierRate[r]/pr->rho)<=1e-5);
                 }
             }
             else {
                 val = with_constraint_active_set(false,pr,nodes);
-            }
-            if (pr->verbose){
-                for (int i=1;i<pr->multiplierRate.size();i++) cout<<pr->multiplierRate[i]<<" ";
-                cout<<pr->rho<<endl;
             }
             cont = val && (abs((old_rho-pr->rho)/pr->rho) >= 1e-5);
             for (int r=1; r<=pr->ratePartition.size(); r++) {
                 cont = cont || (pr->multiplierRate[r]>0 && abs((old_multi[r]*old_rho-pr->multiplierRate[r]*pr->rho)/pr->multiplierRate[r]/pr->rho)>=1e-5);
             }
             if (pr->verbose){
-                printf("ROUND %d , objective function %.15e , rate %.15f , other_rates ",i,pr->objective,pr->rho);
+                printf("ROUND %d , objective function %.10f , rate %.10f , other_rates ",i,pr->objective,pr->rho);
                 for (int r=1; r<=pr->ratePartition.size(); r++) {
-                    printf(" %.15f",pr->rho*pr->multiplierRate[r]);
+                    printf("%s: %.10f, ",pr->ratePartition[r-1]->name.c_str(),pr->rho*pr->multiplierRate[r]);
                 }
-                printf(", diff %.15f",abs((old_rho-pr->rho)/pr->rho));
+                printf(" diff rate %.10f",abs((old_rho-pr->rho)/pr->rho));
                 cout<<endl;
             }
             i++;

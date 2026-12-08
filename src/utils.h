@@ -129,6 +129,8 @@ char read2P(istream& f,string fn);
 
 void computeSuc(int* & Pre,int* & Suc1,int* & Suc2,int size,int n);
 
+list<int> computeNeighbors(int r,int nbINodes, Node** nodes,vector<bool> & inNext,vector<bool> visited,int diameter);
+  
 void computeVariance(Pr* pr,Node** nodes);
 
 void computeNewVariance(Pr* pr,Node** nodes);
@@ -145,6 +147,10 @@ bool isInteger( const char* str );
 void sort(int* & tab,int size);
 
 void sort(double* & tab,int size);
+ 
+void reorder(vector<double>& dates, vector<double>& paths,vector<int> & tab);
+
+void quantile(vector<double> s, double& Q1, double& Q3);
  
 int index(int* & tab,int value,int size);
 
@@ -297,6 +303,8 @@ void splitLongBranches(Pr* pr,Node** nodes,double th);
 
 bool isIn(int i,vector<int> v);
 
+bool isIn(string i,vector<string> v);
+  
 vector<int> intersect(vector<int> v1, vector<int> v2);
 
 bool checkAllConstraintConsistent(Pr* pr,Node** nodes);
@@ -307,7 +315,7 @@ double median_branch_lengths(Pr* pr,Node** nodes);
 
 int collapseTree(Pr* pr,Node** nodes,Node** nodes_new,int* &tab, double toCollapse,bool& useSupport);
     
-void collapse(int i,int j,Pr* pr,Node** nodes,Node** nodes_new,int &cc,int* &tab, double toCollapse, bool useSupport, double* support);
+void collapse(int i,int j,Pr* pr,Node** nodes,Node** nodes_new,int &cc,int* &tab, double toCollapse, bool useSupport, double* support,vector<string> nodeLabelPartitions);
 
 void collapseTreeReOrder(Pr* pr,Node** nodes,Pr* prReduced,Node** nodesReduced,int* &tab);
 

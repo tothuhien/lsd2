@@ -49,9 +49,8 @@ int lsd::buildTimeTree( int argc, char** argv, InputOutputStream *inputOutput)
     *(io->outTree2)<<"#NEXUS\n";
     bool constraintConsistent=true;
     int s=0;
-    double median_rate = opt->rho_min;
     if (opt->partitionFile!="") {
-        readPartitionFile(*(io->inPartition), opt);
+      readPartitionFile(*(io->inPartition), opt);
         for (int i=0;i<=opt->ratePartition.size();i++){
             opt->givenRate.push_back(false);
         }
@@ -148,14 +147,10 @@ int lsd::buildTimeTree( int argc, char** argv, InputOutputStream *inputOutput)
                 opt->givenRate[0] = false;
             }
         }
-        if (opt->rttRoot){
-            cout<<"Estimating the root by root-to-tip regression (residual minimisation) ..."<<endl;
-            r = estimate_root_rtt_residual(opt,nodes,-1,true);
-        }
         if (opt->estimate_root=="" || opt->estimate_root=="k"){
             constraintConsistent = initConstraint(opt, nodes);
         }
-        if (opt->e>0) calculateOutliers(opt,nodes,median_rate,true);
+        if (opt->e>0) calculateOutliers(opt,nodes,true);
         if (opt->splitExternal) splitExternalBranches(opt,nodes);
         if (!opt->constraint){//LD without constraints
             if (!constraintConsistent){
@@ -186,7 +181,11 @@ int lsd::buildTimeTree( int argc, char** argv, InputOutputStream *inputOutput)
                 }
             }
             else{//estimate the root
-                if (opt->estimate_root.compare("l")==0){//improve locally the root around the given root
+                if (opt->rttRoot){
+                  cout<<"Estimating the root by root-to-tip regression (residual minimisation) ..."<<endl;
+                  r = estimate_root_rtt_residual(opt,nodes,-1,true);
+                }
+                else if (opt->estimate_root.compare("l")==0){//improve locally the root around the given root
                     cout<<"Estimating the root position locally around the given root ..."<<endl;
                     r=estimate_root_without_constraint_local_rooted(opt,nodes);
                 }
@@ -228,7 +227,6 @@ int lsd::buildTimeTree( int argc, char** argv, InputOutputStream *inputOutput)
                         }
                     }
                     else if (opt->estimate_root=="k"){
-                        
                         if (constraintConsistent){
                             cout<<"Estimating the root position on the branch defined by given outgroups ..."<<endl;
                             vector<int>::iterator iter=nodes[0]->suc.begin();
@@ -247,13 +245,16 @@ int lsd::buildTimeTree( int argc, char** argv, InputOutputStream *inputOutput)
                         }
                     }
                     else{//estimate the root
-                        if (opt->estimate_root.compare("l")==0){//improve locally the root around the given root
+                        if (opt->rttRoot){
+                          cout<<"Estimating the root by root-to-tip regression (residual minimisation) ..."<<endl;
+                          r = estimate_root_rtt_residual(opt,nodes,-1,true);
+                        } else if (opt->estimate_root.compare("l")==0){//improve locally the root around the given root
                             cout<<"Estimating the root position locally around the given root ..."<<endl;
                             r=estimate_root_with_constraint_local_rooted(opt,nodes);
                         }
                         else if (opt->estimate_root.compare("a")==0){
                             //forget the given root and re-estimate the position of the root over all branhces using fast method
-                            cout<<"Estimating the root position on all branches using fast method ..."<<endl;
+                            //cout<<"Estimating the root position on all branches using fast method ..."<<endl;
                             r=estimate_root_with_constraint_fast_rooted(opt,nodes);
                         }
                         else{ //forget the given root and re-estimate the position of the root over all branches
@@ -269,8 +270,14 @@ int lsd::buildTimeTree( int argc, char** argv, InputOutputStream *inputOutput)
                             nodes_new[i]->status=nodes[i]->status;
                         }
                         reroot_rootedtree(br,r,s1,s2,opt,nodes,nodes_new);
-                        with_constraint_active_set_lambda_multirates(true,br,opt,nodes_new,true);
-                        output(br,y,io, opt,nodes_new,*(io->outResult),*(io->outTree2),*(io->outTree3),r,diffTopology);
+                        cout<<"Dating with the new root ..."<<endl;
+                        constraintConsistent = with_constraint_multirates(opt,nodes_new,true);
+                        if (constraintConsistent) {
+                          output(br,y,io, opt,nodes_new,*(io->outResult),*(io->outTree2),*(io->outTree3),r,diffTopology);
+                        }
+                        else{
+                          myExit("There's conflict or not enough signal in the input temporal constraints.\n");
+                        }
                         for (int i=0;i<opt->nbBranches+1;i++) delete nodes_new[i];
                         delete[] nodes_new;
                     }

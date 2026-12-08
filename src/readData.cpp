@@ -354,17 +354,17 @@ void readInputDate(InputOutputStream* io, Pr* pr,Node** &nodes,bool& constraintC
         oss<<"- The nodes"+w2+" have more than one temporal constraint.\n";
         pr->warningMessage.push_back(oss.str());
     }
-    if (w3!=""){
+    /*if (w3!=""){
         std::ostringstream oss;
         oss<<"- The tips"+w3+" do not have temporal constraint, their dates will be infered.\n";
         pr->warningMessage.push_back(oss.str());
-    }
+    }*/
     if (pr->inDateFormat==2 && pr->outDateFormat==0) pr->outDateFormat=2;
     if (pr->inDateFormat==3 && pr->outDateFormat==0) pr->outDateFormat=3;
 }
 
 
-void readPartitionFile(istream &partFile, Pr* pr){
+void  readPartitionFile(istream &partFile, Pr* pr){
     //Read partition file
     string line;
     pr->multiplierRate.push_back(1);

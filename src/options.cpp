@@ -40,7 +40,7 @@ Pr* getCommandLine( int argc, char** argv)
     vflag=false,
     lflag=false,
     validDate = true;
-    while ( (c = getopt(argc, argv, ":i:d:D:o:s:n:g:r:v:Ft:w:b:ha:z:f:Gje:m:p:q:u:l:U:R:S:EV")) != -1 )
+    while ( (c = getopt(argc, argv, ":i:d:D:o:s:n:g:r:v:Ft:w:b:ha:z:f:Gje:m:p:q:u:l:U:R:S:EVL:")) != -1 )
     {
         switch (c)
         {
@@ -236,6 +236,13 @@ Pr* getCommandLine( int argc, char** argv)
                 opt->nullblen = atof(optarg);
                 lflag = true;
                 break;
+            case 'L':
+              if ( !isInteger(optarg))
+                myExit("Argument of option -L must be an integer\n");
+              opt->diameter = atoi(optarg);
+              if (opt->diameter<=0)
+                myExit("Argument of option -L must be strictly positive.\n");
+              break;
             case 'R':
                 if ( !isReal(optarg))
                     myExit("Argument of option -R must be a real\n");
@@ -859,6 +866,7 @@ bool isOptionActivate( Pr* opt, char l )
         case 'u':
         case 'U':
         case 'l':
+        case 'L':
         case 'S':
         case 'D':
         case 'x':
@@ -1060,6 +1068,9 @@ void setOptionsWithLetter( Pr* opt, char letter)
         case 'l':
             opt->nullblen = getInputReal("Collapse all internal branches that are shorter than this value (default is 1/(2*seq_length))> ");
             break;
+        case 'L':
+            opt->diameter = getInputPositiveReal("Diameter to search root position locally> ");
+            break;      
         case 'R':
             opt->round_time = getInputPositiveReal("Rounding number for minimum branch length of time scaled tree>");
             break;

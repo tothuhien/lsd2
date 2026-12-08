@@ -1498,6 +1498,41 @@ double* sortTab(double* tab,int size){
     return sortedTab;
 }
 
+void reorder(vector<double>& dates, vector<double>& paths,vector<int>& tab){
+  int n=dates.size();
+  for (int i=0;i<(n-1);i++){
+    for (int j=i+1;j<n;j++){
+      if (dates[i]>dates[j]){
+        double temp = dates[i];
+        dates[i]=dates[j];
+        dates[j]=temp;
+        temp = paths[i];
+        paths[i]=paths[j];
+        paths[j]=temp;
+        int t = tab[i];
+        tab[i] = tab[j];
+        tab[j] = t;
+      }
+    }
+  }
+}
+
+void quantile(vector<double> s, double& Q1, double& Q3) {
+  sort(s.begin(), s.end());
+  int n = s.size();
+  double pos = 0.25 * (n - 1);
+  int lo = (int)(pos);                 // element just before
+  int hi = lo + 1;                   // element just after
+  if (hi >= n) Q1 = s[n - 1];
+  else Q1 = s[lo] + (pos - lo) * (s[hi] - s[lo]);
+  
+  pos = 0.75 * (n-1);
+  lo = (int)(pos);
+  hi = lo+1;
+  if (hi >= n) Q3 = s[n - 1];
+  else Q3 = s[lo] + (pos - lo) * (s[hi] - s[lo]);  
+}
+
 int index(int* & tab,int value,int size){
     for (int i=0;i<size;i++){
         if (value==tab[i]) return i;
@@ -1562,6 +1597,46 @@ void computeSuc(int* & Pre,int* & Suc1,int* & Suc2,int size,int n){
         }
     }
 }
+
+list<int> descendants(int r,int start, Node** nodes,int nbINodes,std::vector<bool>& inNext, vector<bool> visited, int down){
+  list<int> des;
+  if ((start>nbINodes || down<=0) && !visited[start] && !inNext[start]) {
+    des.push_back(start);
+    inNext[start] = true;
+  }
+  else if (start<nbINodes && down>0){
+    for (vector<int>::iterator iter=nodes[start]->suc.begin();iter!=nodes[start]->suc.end();iter++){
+      if (*iter!=r){
+        list<int> new_des = descendants(r,*iter,nodes,nbINodes,inNext,visited, down-1);
+        for (list<int>::iterator it=new_des.begin();it!=new_des.end();it++){
+          des.push_back(*it);
+          inNext[*it] = true;
+        }
+      }
+    }
+    if (start!=0 && start<=nbINodes && !visited[start] && !inNext[start]) {
+      inNext[start] = true;
+      des.push_back(start); 
+    }
+  }
+  return des;
+}
+
+list<int> computeNeighbors(int r,int nbINodes, Node** nodes,std::vector<bool>& inNext,vector<bool> visited,int diameter){
+  //add neighbor in diameter (not visited) of branch r in the the list next. 
+  list<int> neighbors = descendants(r,r,nodes,nbINodes,inNext,visited,diameter);
+  int i=0;
+  int start=nodes[r]->P;
+  while(start!=-1 && i<diameter){
+    list<int> des = descendants(r,start,nodes,nbINodes,inNext,visited,diameter-i); 
+    neighbors.insert(neighbors.end(),des.begin(),des.end());
+    r = start;
+    start=nodes[r]->P;
+    i++;
+  }
+  return neighbors;
+} 
+
 
 bool markLeaf(Node* no){
     return no->status>=16;
@@ -2738,7 +2813,6 @@ int assignRateGroupToSubTree(Subtree* subtree,Pr* pr,Node** nodes,int g){
 
 void assignRateGroupToTree(Pr* pr,Node** nodes){
     vector<int> subroot;
-    
     for (int i=0; i<pr->ratePartition.size(); i++) {
         Part* group = pr->ratePartition[i];
         for (int j=0; j<group->subtrees.size(); j++) {
@@ -2789,7 +2863,6 @@ void assignRateGroupToTree(Pr* pr,Node** nodes){
             }
         }
     }
-    
     if (nbBranchesPartition==pr->nbBranches) {
         pr->multiplierRate[0]=-1;//Full partition
     }
@@ -2891,6 +2964,13 @@ bool isIn(int i,vector<int> v){
         if (v[j]==i) return true;
     }
     return false;
+}
+
+bool isIn(string i,vector<string> v){
+  for (int j=0;j<v.size();j++){
+    if (v[j]==i) return true;
+  }
+  return false;
 }
 
 vector<int> intersect(vector<int> v1, vector<int> v2){
@@ -3003,13 +3083,12 @@ double median_branch_lengths(Pr* pr,Node** nodes){
     return median(bl);
 }
 
-void collapse(int i,int j,Pr* pr,Node** nodes,Node** nodes_new, int &cc,int* &tab, double toCollapse, bool useSupport, double* support){
+void collapse(int i,int j,Pr* pr,Node** nodes,Node** nodes_new, int &cc,int* &tab, double toCollapse, bool useSupport, double* support,vector<string> nodeLabelPartitions){
     for (vector<int>::iterator iter=nodes[j]->suc.begin(); iter!=nodes[j]->suc.end(); iter++) {
         int s= *iter;
-        if (s<pr->nbINodes && (abs(nodes[s]->B) <= toCollapse  || (useSupport && support[s]<= pr->support))) {
+        if (s<pr->nbINodes && isIn(nodes[s]->L,nodeLabelPartitions)==false && (abs(nodes[s]->B) <= toCollapse  || (useSupport && support[s]<= pr->support))) {
             tab[s]=-1;
-            
-            collapse(i,s, pr, nodes, nodes_new, cc,tab,toCollapse,useSupport,support);
+            collapse(i,s, pr, nodes, nodes_new, cc,tab,toCollapse,useSupport,support,nodeLabelPartitions);
         }
         else{
             nodes_new[s]->P=i;
@@ -3023,6 +3102,20 @@ void collapse(int i,int j,Pr* pr,Node** nodes,Node** nodes_new, int &cc,int* &ta
 }
 
 int collapseTree(Pr* pr,Node** nodes,Node** nodes_new,int* &tab, double toCollapse, bool& useSupport){
+  vector<string> nodeLabelPartitions;
+  for (int i=0; i<pr->ratePartition.size(); i++) {
+    Part* group = pr->ratePartition[i];
+    for (int j=0; j<group->subtrees.size(); j++) {
+      Subtree* subtree = group->subtrees[j];
+      Pair* root = subtree->root;
+      string label = root->name;
+      nodeLabelPartitions.push_back(label);
+      for (vector<Pair*>::iterator iter=subtree->tips.begin();iter!=subtree->tips.end();iter++){
+        label=(*iter)->name;
+        nodeLabelPartitions.push_back(label);
+      }
+    }
+  }
     double* support = new double[pr->nbINodes];
     int root = (int)(!pr->rooted);
     if (useSupport){
@@ -3050,7 +3143,7 @@ int collapseTree(Pr* pr,Node** nodes,Node** nodes_new,int* &tab, double toCollap
         nodes_new[i]->L=nodes[i]->L;
     }
     if (pr->ratePartition.size()>0) {
-        for (int i=0;i<=pr->nbBranches;i++){
+        for (int i=1;i<=pr->nbBranches;i++){
             nodes_new[i]->rateGroup = nodes[i]->rateGroup;
         }
     }
@@ -3068,12 +3161,12 @@ int collapseTree(Pr* pr,Node** nodes,Node** nodes_new,int* &tab, double toCollap
             nodes_new[*iter]->P = root;
         }
         for (int i=root+1;i<pr->nbINodes;i++){
-            if ((abs(nodes_new[i]->B) > toCollapse && (!useSupport || support[i] > pr->support)) || nodes[i]->P==root){
+            if (((abs(nodes_new[i]->B) > toCollapse || isIn(nodes[i]->L,nodeLabelPartitions)) && (!useSupport || support[i] > pr->support)) || nodes[i]->P==root){
                 for (vector<int>::iterator iter=nodes[i]->suc.begin(); iter!=nodes[i]->suc.end(); iter++) {
                     int s=*iter;
-                    if (s<pr->nbINodes && (abs(nodes[s]->B) <= toCollapse  || (useSupport && support[s]<= pr->support))) {
+                    if (s<pr->nbINodes && isIn(nodes[s]->L,nodeLabelPartitions)==false  && (abs(nodes[s]->B) <= toCollapse  || (useSupport && support[s]<= pr->support))) {
                         tab[s]=-1;
-                        collapse(i, s,  pr, nodes, nodes_new,cc,tab, toCollapse, useSupport,  support);
+                        collapse(i, s,  pr, nodes, nodes_new,cc,tab, toCollapse, useSupport,  support,nodeLabelPartitions);
                     }
                     else {
                         nodes_new[s]->P=i;
@@ -3087,12 +3180,13 @@ int collapseTree(Pr* pr,Node** nodes,Node** nodes_new,int* &tab, double toCollap
         }
     } else {
         for (int i=root;i<pr->nbINodes;i++){
-            if ((abs(nodes_new[i]->B) > toCollapse && (!useSupport || support[i] > pr->support)) || i==root){
+            if (((abs(nodes_new[i]->B) > toCollapse || isIn(nodes[i]->L,nodeLabelPartitions)) && (!useSupport || support[i] > pr->support)) || i==root){
                 for (vector<int>::iterator iter=nodes[i]->suc.begin(); iter!=nodes[i]->suc.end(); iter++) {
                     int s=*iter;
-                    if (s<pr->nbINodes && (abs(nodes[s]->B) <= toCollapse  || (useSupport && support[s]<= pr->support))) {
+                    //if (isIn(nodes[s]->L,nodeLabelPartitions)) cout<<nodes[s]->L<<" "<<(abs(nodes[s]->B) <= toCollapse)<<endl;
+                    if (s<pr->nbINodes && (isIn(nodes[s]->L,nodeLabelPartitions)==false)  && (abs(nodes[s]->B) <= toCollapse  || (useSupport && support[s]<= pr->support))) {
                         tab[s]=-1;
-                        collapse(i, s,  pr, nodes, nodes_new,cc,tab, toCollapse, useSupport,  support);
+                        collapse(i, s,  pr, nodes, nodes_new,cc,tab, toCollapse, useSupport,  support,nodeLabelPartitions);
                     }
                     else {
                         nodes_new[s]->P=i;

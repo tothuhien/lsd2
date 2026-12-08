@@ -59,6 +59,7 @@ typedef struct Pr
     vector<bool> givenRate;
     double objective;
     int nbSampling;
+    int diameter;
     bool removeOutgroup;
     int m;
     double e;
@@ -108,6 +109,7 @@ typedef struct Pr
         b=pr->b;
         e=pr->e;
         m=pr->m;
+        diameter=pr->diameter;
         round_time=pr->round_time;
         support=pr->support;
         minblen=pr->minblen;
@@ -182,6 +184,7 @@ typedef struct Pr
         outlier = vector<int>();
         e = -1;
         m = 10;
+        diameter = 1;
         verbose = false;
         nbINodes = 0;
         nbBranches = 0;
