@@ -206,6 +206,11 @@ void unrooted2rooted(Pr* &pr,Node** nodes);
 
 void rooted2unrooted(Pr* &pr,Node** nodes);
 
+// [src_claude] helpers to re-estimate the root directly on a rooted tree
+bool rootWillBeReestimated(Pr* pr);
+void putRootBranchOnOneSide(Pr* pr,Node** nodes);
+bool resolveRootPolytomy(Pr* &pr,Node** &nodes);
+
 Node** unrooted2rootedS(Pr* &pr,Node** nodes,int s);
 
 void computeObjective(Pr* pr,Node** nodes);

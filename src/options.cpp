@@ -473,7 +473,7 @@ void printInterface(ostream& in, Pr* opt)
     if (opt->e>0){
         in<<"Yes, detect and exclude outliers from the analysis\n";
         in<<"  m                   Number of sampling nodes to detect outliers : "<<opt->m<<"\n";
-        in<<"  e                       The Zscore threshold to detect outliers : "<<opt->e<<"\n";
+        in<<"  e                 The Tukey fence constant k to detect outliers : "<<opt->e<<"\n";
     }
     else
         in<<"No\n";
@@ -573,12 +573,10 @@ void printHelp( void )
     <<FLAT<<"\t" <<BOLD<<"-D " <<LINE<<"outDateFormat\n"
     <<FLAT<<"\t    Specify output date format: 1 for real, 2 for year-month-day. By default the program will guess the format of input dates and uses it for\n"
     <<FLAT<<"\t    output dates.\n"
-    <<FLAT<<"\t" <<BOLD<<"-e " <<LINE<<"ZscoreOutlier\n"
-    <<FLAT<<"\t   This option is used to estimate and exclude outlier nodes before dating process.\n"
-    <<FLAT<<"\t   LSD2 normalize the branch residus and decide a node is outlier if its related residus is great than the " <<LINE<<"ZscoreOutlier.\n"
-    <<FLAT<<"\t   A normal value of " <<LINE<<"ZscoreOutlier" <<FLAT<<"could be 3, but you can adjust it bigger/smaller depending if you want to have\n"
-    <<FLAT<<"\t   less/more outliers. Note that for now, some functionalities could not be combined with outliers estimation, for example \n"
-    <<FLAT<<"\t   estimating multiple rates, imprecise date constraints.\n"
+    <<FLAT<<"\t" <<BOLD<<"-e " <<LINE<<"TukeyFenceK\n"
+    <<FLAT<<"\t   Detect outlier nodes before dating; their dates are set to unknown and re-estimated. A node is an outlier if its residual\n"
+    <<FLAT<<"\t   in a robust root-to-tip regression is greater than Q3 + " <<LINE<<"TukeyFenceK" <<FLAT<<" x (Q3 - Q1) (Tukey's fence). Usual values are 1.5 or 3;\n"
+    <<FLAT<<"\t   a bigger value detects fewer outliers. Nodes with only a lower or an upper bound date are not tested.\n"
     <<FLAT<<"\t" <<BOLD<<"-E\n"
     <<FLAT<<"\t   Use this option if you want to estimate the rate of internal and external branches separately.\n"
     <<FLAT<<"\t" <<BOLD<<"-f " <<LINE<<"samplingNumberCI or bootstrapTreeFile\n"
@@ -618,8 +616,8 @@ void printHelp( void )
     <<FLAT<<"\t   A branch in the input tree is considered informative if its length is greater this value. By default it is 0.5/seq_length. Only \n"
     <<FLAT<<"\t   informative branches are forced to be bigger than a minimum branch length (see option -u for more information about this).\n"
     <<FLAT<<"\t" <<BOLD<<"-m " <<LINE<<"samplingNumberOutlier\n"
-    <<FLAT<<"\t   The number of dated nodes to be sampled when detecting outlier nodes. This should be smaller than the number of dated nodes,\n"
-    <<FLAT<<"\t   and is 10 by default.\n"
+    <<FLAT<<"\t   The number of dated nodes sampled for each dated node in the regression used to detect outliers (option -e).\n"
+    <<FLAT<<"\t   It should be smaller than the number of dated nodes, and is 10 by default.\n"
     <<FLAT<<"\t" <<BOLD<<"-n " <<LINE<<"datasetNumber\n"
     <<FLAT<<"\t   The number of trees that you want to read and analyse.\n"
     <<FLAT<<"\t" <<BOLD<<"-o " <<LINE<<"outputFile\n"
@@ -640,6 +638,8 @@ void printHelp( void )
     <<FLAT<<"\t   then there are 3 rates: the first one includes the branches (n1,A), (n1,D), (n5,n4), (n5,n2), (n2,B), (n2,C); the second one \n"
     <<FLAT<<"\t   includes the branches (n3,F), (n3,G), and the last one includes all the remaining branches. If the internal nodes don't have labels,\n"
     <<FLAT<<"\t   then they can be defined by mrca of at least two tips, for example n1 is mrca(A,D)\n"
+    <<FLAT<<"\t   By default a subtree starts at its root: the branch going into the root is not in the group.\n"
+    <<FLAT<<"\t   To include it, put the root of the subtree between square brackets, for example {[n1]}.\n"
     <<FLAT<<"\t" <<BOLD<<"-q " <<LINE<<"standardDeviationRelaxedClock\n"
     <<FLAT<<"\t   This value is involved in calculating confidence intervals to simulate a lognormal relaxed clock. We multiply the simulated branch lengths\n"
     <<FLAT<<"\t   with a lognormal distribution with mean 1, and standard deviation q. By default q is 0.2. The bigger q is, the more your tree is relaxed\n"
@@ -1057,7 +1057,7 @@ void setOptionsWithLetter( Pr* opt, char letter)
             opt->q = getInputPositiveReal("Enter the standard deviation for lognormal relaxed clock to calculate confidence intervals> ");
             break;
         case 'e':
-            opt->e = getInputReal("Enter the Zscore threshold for outliers detection> ");
+            opt->e = getInputReal("Enter the Tukey fence constant k for outliers detection> ");
             break;
         case 'u':
             opt->minblen = getInputNonNegativeRealOrE("Enter the minimum branch length of the time scaled tree> ");

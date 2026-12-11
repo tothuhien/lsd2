@@ -96,17 +96,18 @@ int lsd::buildTimeTree( int argc, char** argv, InputOutputStream *inputOutput)
             (*(io->inBootstrapTree)).clear();
             (*(io->inBootstrapTree)).seekg(pos);
         }
+        bool reroot = rootWillBeReestimated(opt);
+        bool reread = false;
         if (diffTopology || !(io->inBootstrapTree)){
-            if (opt->rooted && ((opt->estimate_root!="" && opt->estimate_root!="k") || opt->rttRoot)){
-                rooted2unrooted(opt,nodes);
-            }
+            if (reroot) putRootBranchOnOneSide(opt,nodes);
             collapseUnInformativeBranches(opt,nodes,true);
+            reread = true;
+        }
+        if (reroot && resolveRootPolytomy(opt,nodes)) reread = true;
+        if (reread){
             opt->internalConstraints.clear();
             readInputDate(io, opt,nodes,constraintConsistent);
             initConstraint(opt, nodes);
-        }
-        if (!opt->rooted){
-            unrooted2rooted(opt,nodes);
         }
         if (y==1){
             *(io->outTree2)<<"Begin trees;\n";

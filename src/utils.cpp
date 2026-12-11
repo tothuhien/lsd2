@@ -1223,6 +1223,72 @@ void unrooted2rooted(Pr* &pr,Node** nodes){
     pr->rooted = true;
 }
 
+bool rootWillBeReestimated(Pr* pr){
+    return pr->rttRoot || (pr->estimate_root!="" && pr->estimate_root!="k");
+}
+
+// Binary root with children s1,s2: when the root is re-estimated, the two root
+// branches are one single branch s1--s2 of length B[s1]+B[s2]. Before collapsing
+// short branches, put this whole length on one side (on s1 when s2 is internal,
+// B[s2]=0), so that the collapsing step judges the real branch s1--s2:
+// s2 (length 0) is merged into the root, i.e. the root sits on the vertex s2,
+// and s1 is collapsed only if B[s1]+B[s2] is short. The tree is unchanged
+// (same branches, same lengths), only the position of the root on its branch moves,
+// which does not matter as the root position is re-estimated.
+void putRootBranchOnOneSide(Pr* pr,Node** nodes){
+    if (nodes[0]->suc.size()!=2) return;
+    int s1 = nodes[0]->suc[0];
+    int s2 = nodes[0]->suc[1];
+    if (s2 >= pr->nbINodes && s1 < pr->nbINodes){//s2 is a tip, s1 internal
+        int t=s1; s1=s2; s2=t;
+    }
+    if (s2 >= pr->nbINodes) return;//both are tips: nothing to collapse
+    nodes[s1]->B = nodes[s1]->B + nodes[s2]->B;
+    nodes[s2]->B = 0;
+}
+
+// Root with k>2 children c1,...,ck: the rooting functions need a binary root.
+// Add a new internal node X of index 1, child of the root with branch length 0,
+// whose children are c2,...,ck; the root keeps c1 and X. X is the vertex of the
+// given root: as a rooted tree nothing changes except this zero-length branch,
+// and the branch c1--X (the two root branches, length B[c1]+0) is the branch
+// where the root lies, exactly as for a binary rooted tree.
+// All other nodes are shifted by one index (internal nodes first, then tips,
+// parents always before their children, as in tree2data).
+// Returns true if the tree was modified (node indices changed: dates must be re-read).
+bool resolveRootPolytomy(Pr* &pr,Node** &nodes){
+    if (nodes[0]->suc.size()<=2) return false;
+    int n = pr->nbBranches+1;//number of nodes
+    Node** nodes_new = new Node*[n+1];
+    nodes_new[0] = nodes[0];
+    for (int i=1;i<n;i++){
+        nodes_new[i+1] = nodes[i];
+        if (nodes[i]->P > 0) nodes[i]->P++;
+        for (int j=0;j<nodes[i]->suc.size();j++) nodes[i]->suc[j]++;
+    }
+    for (int j=0;j<nodes[0]->suc.size();j++) nodes[0]->suc[j]++;
+    Node* x = new Node();
+    x->P = 0;
+    x->B = 0;
+    x->L = "";
+    x->rateGroup = nodes[0]->rateGroup;
+    int c1 = nodes[0]->suc[0];
+    for (int j=1;j<nodes[0]->suc.size();j++){
+        int c = nodes[0]->suc[j];
+        x->suc.push_back(c);
+        nodes_new[c]->P = 1;
+    }
+    nodes_new[1] = x;
+    nodes[0]->suc.clear();
+    nodes[0]->suc.push_back(c1);
+    nodes[0]->suc.push_back(1);
+    pr->nbINodes++;
+    pr->nbBranches++;
+    delete[] nodes;
+    nodes = nodes_new;
+    return true;
+}
+
 void rooted2unrooted(Pr* &pr,Node** nodes){
     int s1 = nodes[0]->suc[0];
     int s2 = nodes[0]->suc[1];
@@ -2701,18 +2767,7 @@ void checkRooted(Pr* &opt){
     }  while (a>0);
     tree.close();
     m--;
-    if (m==2*n) {
-        opt->rooted=true;
-    }
-    else if (m==2*n+1 && nbChild==3){
-        opt->rooted=false;
-    }
-    else if (nbChild==2) {
-        opt->rooted=true;
-    }
-    else{
-        opt->rooted=false;
-    }
+    opt->rooted=true;
     if (opt->rooted){
         opt->nbINodes=n;
         opt->nbBranches=m;
@@ -2925,6 +2980,7 @@ void splitExternalBranches(Pr* pr,Node** nodes){
     pr->multiplierRate.clear();
     pr->multiplierRate.push_back(1);
     pr->multiplierRate.push_back(1);
+    pr->givenRate.resize(pr->ratePartition.size()+1,false);
 }
 
 void splitLongBranches(Pr* pr,Node** nodes,double th){

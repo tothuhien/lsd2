@@ -118,6 +118,13 @@ As a consequence, in this example, the branches will be partitioned into 3 group
 - group2: (n3,F), (n3,G); 
 - group0: the remaining branches of the tree (main rate). 
     
+By default, a subtree starts at its root: the branch going into the root of the subtree is not included in the group. In the example above, the branch (root,n1) is not in group1 but in group0. To include it, put the root of the subtree between square brackets:
+
+    group1 1 {[n1]} {n5 n4}
+    group2 1 {n3}
+
+Now group1 also contains the branch (root,n1). This does not apply when the first node of a subtree is a tip label (the root is then the mrca of the tips): the branch going into this mrca is never included.
+
 Note that if the internal nodes don't have labels, then they can be defined by mrca of at least two tips, for example n1 is mrca(A,D)
 
 ## Using variances
