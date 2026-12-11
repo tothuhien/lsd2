@@ -2833,25 +2833,43 @@ int assignRecursive(int r,Node** nodes,int g){
     return s;
 }
 
+// A subtree is either:
+// - an internal node (a label or mrca(...)), possibly in [] to include the branch going
+//   into it, followed by internal nodes where the subtree stops; or
+// - a single tip: the subtree is then only the branch going to this tip.
+int getInternalNodeId(Pr* pr,Node** nodes,Subtree* subtree){
+    int r = getInternalNodeId(pr,nodes,subtree->root->name);
+    if (r < 0) {
+        cerr<<"Error in the partition file: node "<<subtree->root->name<<" not found in the tree."<<endl;
+        exit(EXIT_FAILURE);
+    }
+    if (r >= pr->nbINodes) {
+        if (subtree->tips.size()>0) {
+            cerr<<"Error in the partition file: the subtree starting by the tip "<<subtree->root->name<<" must contain only this tip;"<<endl;
+            cerr<<" a subtree is either an internal node followed by internal nodes, or a single tip."<<endl;
+            exit(EXIT_FAILURE);
+        }
+        subtree->root->include = true;//the subtree is the branch going to this tip
+    }
+    return r;
+}
+
 int assignRateGroupToSubTree(Subtree* subtree,Pr* pr,Node** nodes,int g){
     Pair* root = subtree->root;
-    int r = getInternalNodeId(pr,nodes,root->name);
-    bool toReroot = false;
-    if (r >= pr->nbINodes) {
-        subtree->tips.push_back(root);
-        toReroot = true;
-        root->include = false;
-    }
+    int r = getInternalNodeId(pr,nodes,subtree);
     int s = 0;
-    vector<int> tipsId;
     for (int i=0; i<subtree->tips.size(); i++) {
         Pair* tip = subtree->tips[i];
         int t = getInternalNodeId(pr,nodes,tip->name);
+        if (t < 0 || t >= pr->nbINodes) {
+            cerr<<"Error in the partition file: in the subtree starting by "<<root->name<<", "<<tip->name;
+            if (t < 0) cerr<<" is not found in the tree."<<endl;
+            else cerr<<" is a tip; the nodes after the root of a subtree must be internal nodes."<<endl;
+            exit(EXIT_FAILURE);
+        }
         nodes[t]->rateGroup = g;
         s++;
-        tipsId.push_back(t);
     }
-    if (toReroot) r = mrca(nodes,tipsId);
     if (root->include) {
         s += assignRecursive(r,nodes,g);
     }
@@ -2872,7 +2890,7 @@ void assignRateGroupToTree(Pr* pr,Node** nodes){
         Part* group = pr->ratePartition[i];
         for (int j=0; j<group->subtrees.size(); j++) {
             Pair* root = group->subtrees[j]->root;
-            int r = getInternalNodeId(pr,nodes,root->name);
+            int r = getInternalNodeId(pr,nodes,group->subtrees[j]);
             if (contain(r,subroot)) {
                 cout<<"Warning: "<<group->name<<" there are overlapped subtrees in the partition file"<<endl;
             }
@@ -2902,7 +2920,7 @@ void assignRateGroupToTree(Pr* pr,Node** nodes){
         Part* group = pr->ratePartition[i];
         for (int j=0; j<group->subtrees.size(); j++) {
             Pair* root = group->subtrees[j]->root;
-            int r = getInternalNodeId(pr,nodes,root->name);
+            int r = getInternalNodeId(pr,nodes,group->subtrees[j]);
             if (root->include) {
                 nodes[r]->rateGroup = i+1;
                 nbBranchesPartition ++;

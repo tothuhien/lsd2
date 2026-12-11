@@ -110,8 +110,12 @@ then an example for partition file can be as follows:
     group2 1 {n3}
 
 Each line defines a group rate, which contains a list of subtrees whose branches are supposed to have the same substitution rate. It starts by the name of the group (`group1`), then the prior proportion (`1`) of the group rate compared to the main rate. This is just a starting value, and the proportion will be estimated at the end; giving an appropriate value helps to converge faster.
-Each subtree is then defined between {}: the first node is the root of the subtree and the following nodes (if there any) define its tips. If the first node is a tip label then it takes the mrca of all tips as the root of the subtree.
-If there's only root and not any tip defined, then the subtree is extended down to the tips of the full tree. Hence, {n1} defines the subtree rooted at the node n1; and {n5 n4} defines the subtree rooted at n5 that has one tip as n4 and other tips as the ones of the full trees (here are B,C). 
+Each subtree is then defined between {}, in one of two forms:
+
+- an internal node, followed (or not) by other internal nodes: the first node is the root of the subtree, and the following nodes (if there are any) are the internal nodes where the subtree stops. Each node is given by its label or by the mrca of some tips (see below);
+- a single tip, for example {E}: the subtree is then only the branch going to this tip, here (n4,E).
+
+If only the root is given, then the subtree goes down to the tips of the full tree. Hence, {n1} defines the subtree rooted at the node n1; and {n5 n4} defines the subtree rooted at n5 that stops at n4 (the branch (n5,n4) is included, but not the branches below n4) and goes down to the tips B and C on the other side. 
 As a consequence, in this example, the branches will be partitioned into 3 groups such that each group has a different rate: 
 
 - group1: (n1,A), (n1,D), (n5,n4), (n5,n2), (n2,B), (n2,C); 
@@ -123,7 +127,7 @@ By default, a subtree starts at its root: the branch going into the root of the 
     group1 1 {[n1]} {n5 n4}
     group2 1 {n3}
 
-Now group1 also contains the branch (root,n1). This does not apply when the first node of a subtree is a tip label (the root is then the mrca of the tips): the branch going into this mrca is never included.
+Now group1 also contains the branch (root,n1).
 
 Note that if the internal nodes don't have labels, then they can be defined by mrca of at least two tips, for example n1 is mrca(A,D)
 

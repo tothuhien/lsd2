@@ -393,8 +393,8 @@ bool computeIC_bootstraps(InputOutputStream *io, Pr* pr,Node** nodes,double* &T_
             T_bootstrap[y][0] = nodes_bootstrap[0]->D;
         }
         rho_bootstrap[y] = pr_bootstrap->rho;
-        rho_lower[r]  = pr->rhoLower;
-        rho_upper[r] = pr->rhoUpper;
+        rho_lower[y]  = pr->rhoLower;
+        rho_upper[y] = pr->rhoUpper;
         other_rhos_bootstrap[y] = new double[pr->ratePartition.size()];
         for (int g=1; g<=pr->ratePartition.size(); g++) {
             other_rhos_bootstrap[y][g-1] = pr_bootstrap->rho*pr_bootstrap->multiplierRate[g];
@@ -450,7 +450,7 @@ bool computeIC_bootstraps(InputOutputStream *io, Pr* pr,Node** nodes,double* &T_
         }
         sort(rho_bootstrap,pr->nbBootstrap);
         rho_left=rho_bootstrap[int(0.025*pr->nbBootstrap)];
-        rho_right=rho_bootstrap[pr->nbSampling-int(0.025*pr->nbBootstrap)-1];
+        rho_right=rho_bootstrap[pr->nbBootstrap-int(0.025*pr->nbBootstrap)-1];
         if (pr->rho<rho_left) rho_left=pr->rho;
         if (pr->rho>rho_right) rho_right=pr->rho;
         double* other_rhos_bootstrap_sort = new double[pr->nbBootstrap];
@@ -461,7 +461,7 @@ bool computeIC_bootstraps(InputOutputStream *io, Pr* pr,Node** nodes,double* &T_
             sort(other_rhos_bootstrap_sort,pr->nbBootstrap);
             other_rhos_left[g]=other_rhos_bootstrap_sort[int(0.025*pr->nbBootstrap)];
             if (other_rhos_left[g]>pr->rho*pr->multiplierRate[g]) other_rhos_left[g]=pr->rho*pr->multiplierRate[g];
-            other_rhos_right[g]=other_rhos_bootstrap_sort[pr->nbBootstrap-int(0.025*pr->nbSampling)-1];
+            other_rhos_right[g]=other_rhos_bootstrap_sort[pr->nbBootstrap-int(0.025*pr->nbBootstrap)-1];
             if (other_rhos_right[g]<pr->rho*pr->multiplierRate[g]) other_rhos_right[g]=pr->rho*pr->multiplierRate[g];
         }
     } else {
@@ -520,7 +520,7 @@ bool computeIC_bootstraps(InputOutputStream *io, Pr* pr,Node** nodes,double* &T_
         }
         sort(rho_sort,2*pr->nbBootstrap);
         rho_left=rho_sort[int(0.025*pr->nbBootstrap*2)];
-        rho_right=rho_sort[2*pr->nbSampling-int(0.025*pr->nbBootstrap*2)-1];
+        rho_right=rho_sort[2*pr->nbBootstrap-int(0.025*pr->nbBootstrap*2)-1];
         if (pr->rho<rho_left) rho_left=pr->rho;
         if (pr->rho>rho_right) rho_right=pr->rho;
         double* other_rhos_bootstrap_sort = new double[2*pr->nbBootstrap];
@@ -532,7 +532,7 @@ bool computeIC_bootstraps(InputOutputStream *io, Pr* pr,Node** nodes,double* &T_
             sort(other_rhos_bootstrap_sort,2*pr->nbBootstrap);
             other_rhos_left[g]=other_rhos_bootstrap_sort[int(0.025*pr->nbBootstrap*2)];
             if (other_rhos_left[g]>pr->rhoLower*pr->multiplierRate[g]) other_rhos_left[g]=pr->rhoLower*pr->multiplierRate[g];
-            other_rhos_right[g]=other_rhos_bootstrap_sort[2*pr->nbBootstrap-int(0.025*pr->nbSampling*2)-1];
+            other_rhos_right[g]=other_rhos_bootstrap_sort[2*pr->nbBootstrap-int(0.025*pr->nbBootstrap*2)-1];
             if (other_rhos_right[g]<pr->rhoUpper*pr->multiplierRate[g]) other_rhos_right[g]=pr->rhoUpper*pr->multiplierRate[g];
         }
         delete[] rho_sort;
