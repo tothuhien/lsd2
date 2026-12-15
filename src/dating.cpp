@@ -1060,9 +1060,6 @@ bool with_constraint_multirates(Pr* pr,Node** nodes,bool reassign){
     }
     if (pr->ratePartition.size()>0){
         if (reassign) assignRateGroupToTree(pr,nodes);
-        for (int i= pr->nbINodes;i<=pr->nbBranches;i++){
-          cout<<nodes[i]->rateGroup<<" "<<nodes[i]->L<<endl;
-        }
         for (int r=1; r<=pr->nbBranches; r++) {
             double m = pr->multiplierRate[nodes[r]->rateGroup];
             nodes[r]->B = B[r]/m;

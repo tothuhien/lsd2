@@ -287,6 +287,7 @@ int lastCharacter(string s,int p);
 
 int assignRecursive(int r,Node** nodes,int g);
 
+int getInternalNodeId(Pr* pr,Node** nodes,Subtree* subtree);
 int assignRateGroupToSubTree(Subtree* subtree,Pr* pr,Node** nodes,int g);
 
 void assignRateGroupToTree(Pr* pr,Node** nodes);

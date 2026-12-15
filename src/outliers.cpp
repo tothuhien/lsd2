@@ -479,15 +479,15 @@ bool median_rate(Pr* pr,Node** nodes, vector<double> dates, vector<int>* samples
       double intercept = mean_path - rate*mean_date;
       for (int i=0;i<paths.size();i++){
         if (nodes[tab[i]]->type=='p'){
-          residus_min[i] = (paths[i]-(rate*dates[i]+intercept))*(paths[i]-(rate*dates[i]+intercept))/(max(rate*dates[i]+intercept,0)+pr->b);
+          residus_min[i] = (paths[i]-(rate*dates[i]+intercept))*(paths[i]-(rate*dates[i]+intercept))/(max(rate*dates[i]+intercept,0.)+pr->b);
           residus_max[i] = residus_min[i];
         } else if (nodes[tab[i]]->type=='b'){
           double date_min = nodes[tab[i]]->lower;
           double date_max = nodes[tab[i]]->upper;
           //residus_min[i] = (paths[i]-(rate*date_min+intercept))*(paths[i]-(rate*date_min+intercept));
           //residus_max[i] = (paths[i]-(rate*date_max+intercept))*(paths[i]-(rate*date_max+intercept));
-          residus_min[i] = (paths[i]-(rate*date_min+intercept))*(paths[i]-(rate*date_min+intercept))/(max(rate*date_min+intercept,0)+pr->b);
-          residus_max[i] = (paths[i]-(rate*date_max+intercept))*(paths[i]-(rate*date_max+intercept))/(max(rate*date_max+intercept,0)+pr->b);
+          residus_min[i] = (paths[i]-(rate*date_min+intercept))*(paths[i]-(rate*date_min+intercept))/(max(rate*date_min+intercept,0.)+pr->b);
+          residus_max[i] = (paths[i]-(rate*date_max+intercept))*(paths[i]-(rate*date_max+intercept))/(max(rate*date_max+intercept,0.)+pr->b);
         }
       }
     }
