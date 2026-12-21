@@ -897,7 +897,7 @@ void calculateMultiplier(Pr* pr,Node** nodes){
     double* A =  new double[nbG];
     double* B =  new double[nbG];
     double* C =  new double[nbG];
-    for (int i=1;i<nbG;i++){
+    for (int i=0;i<nbG;i++){
         A[i] = 0;
         B[i] = 0;
         C[i] = 0;
@@ -908,17 +908,33 @@ void calculateMultiplier(Pr* pr,Node** nodes){
         B[g] += -2*nodes[i]->B*pr->rho*(nodes[i]->D-nodes[nodes[i]->P]->D)/nodes[i]->V;
         C[g] += nodes[i]->B*nodes[i]->B/nodes[i]->V;
     }
+    // Also update group 0 (main rate) directly and rescale multipliers accordingly
+    double m0 = 1.0;
+    if (!pr->givenRate[0] && A[0] > 0) {
+        m0 = -B[0]/2/A[0];
+        if (m0*pr->rho < pr->rho_min) {
+            m0 = pr->rho_min/pr->rho;
+        }
+        pr->rho *= m0;
+    }
     for (int i=1; i<nbG; i++) {
         if (!pr->givenRate[i]){
-            pr->multiplierRate[i] = -B[i]/2/A[i];
-            if (pr->multiplierRate[i]*pr->rho < pr->rho_min){
-                pr->multiplierRate[i] = pr->rho_min/pr->rho;
-            }
             if (A[i]==0) {
                 pr->multiplierRate[i] = -1;
+            } else {
+                double mi = (-B[i]/2/A[i]) / m0;
+                if (mi*pr->rho < pr->rho_min){
+                    mi = pr->rho_min/pr->rho;
+                }
+                pr->multiplierRate[i] = mi;
             }
+        } else {
+            pr->multiplierRate[i] /= m0;
         }
     }
+    delete[] A;
+    delete[] B;
+    delete[] C;
 }
 
 bool without_constraint_active_set(bool all,Pr* pr,Node** nodes){
