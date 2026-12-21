@@ -950,14 +950,24 @@ bool without_constraint_active_set(bool all,Pr* pr,Node** nodes){
 bool without_constraint_multirates(Pr* pr,Node** nodes,bool reassign){
     double* B = new double[pr->nbBranches+1];
     double* V = new double[pr->nbBranches+1];
+    double* V_orig = new double[pr->nbBranches+1];
     for (int i=1; i<=pr->nbBranches; i++) {
         B[i] = nodes[i]->B;
-        V[i] = nodes[i]->V;
+        V_orig[i] = nodes[i]->V;
+        V[i] = V_orig[i];
     }
     if (pr->ratePartition.size()>0){
         if (reassign) assignRateGroupToTree(pr,nodes);
+        // Weight each rate group by sqrt(n_g) via V_w = V * sqrt(n_g)
+        int nbG = pr->ratePartition.size()+1;
+        vector<int> groupCount(nbG, 0);
         for (int r=1; r<=pr->nbBranches; r++) {
-            double m = pr->multiplierRate[nodes[r]->rateGroup];
+            groupCount[nodes[r]->rateGroup]++;
+        }
+        for (int r=1; r<=pr->nbBranches; r++) {
+            int g = nodes[r]->rateGroup;
+            if (groupCount[g] > 0) V[r] = V_orig[r] * sqrt((double)groupCount[g]);
+            double m = pr->multiplierRate[g];
             nodes[r]->B = B[r]/m;
             nodes[r]->V = V[r]/m/m;
         }
@@ -1017,11 +1027,12 @@ bool without_constraint_multirates(Pr* pr,Node** nodes,bool reassign){
         }
         for (int i=1; i<=pr->nbBranches; i++) {
             nodes[i]->B = B[i];
-            nodes[i]->V = V[i];
+            nodes[i]->V = V_orig[i];
         }
     }
     delete[] B;
     delete[] V;
+    delete[] V_orig;
     return val;
 }
 
@@ -1054,14 +1065,24 @@ bool with_constraint_active_set(bool all,Pr* pr,Node** nodes){
 bool with_constraint_multirates(Pr* pr,Node** nodes,bool reassign){
     double* B = new double[pr->nbBranches+1];
     double* V = new double[pr->nbBranches+1];
+    double* V_orig = new double[pr->nbBranches+1];
     for (int i=1; i<=pr->nbBranches; i++) {
         B[i] = nodes[i]->B;
-        V[i] = nodes[i]->V;
+        V_orig[i] = nodes[i]->V;
+        V[i] = V_orig[i];
     }
     if (pr->ratePartition.size()>0){
         if (reassign) assignRateGroupToTree(pr,nodes);
+        // Weight each rate group by sqrt(n_g) via V_w = V * sqrt(n_g)
+        int nbG = pr->ratePartition.size()+1;
+        vector<int> groupCount(nbG, 0);
         for (int r=1; r<=pr->nbBranches; r++) {
-            double m = pr->multiplierRate[nodes[r]->rateGroup];
+            groupCount[nodes[r]->rateGroup]++;
+        }
+        for (int r=1; r<=pr->nbBranches; r++) {
+            int g = nodes[r]->rateGroup;
+            if (groupCount[g] > 0) V[r] = V_orig[r] * sqrt((double)groupCount[g]);
+            double m = pr->multiplierRate[g];
             nodes[r]->B = B[r]/m;
             nodes[r]->V = V[r]/m/m;
         }
@@ -1131,11 +1152,12 @@ bool with_constraint_multirates(Pr* pr,Node** nodes,bool reassign){
         }
         for (int r=1; r<=pr->nbBranches; r++) {
             nodes[r]->B = B[r];
-            nodes[r]->V = V[r];
+            nodes[r]->V = V_orig[r];
         }
     }
     delete[] B;
     delete[] V;
+    delete[] V_orig;
     return val;
 }
 
