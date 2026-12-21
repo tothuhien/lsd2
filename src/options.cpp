@@ -134,6 +134,12 @@ Pr* getCommandLine( int argc, char** argv)
                     myExit("Argument of option -b must be a positive number, see the help\n page for more information.\n");
                 break;
             case 'e':
+                // Allow bare "-e" (followed by another flag) to default to k = 3
+                if (optarg[0] == '-' && !isReal(optarg)) {
+                    opt->e = 3;
+                    optind--;
+                    break;
+                }
                 if( !isReal(optarg) )
                     myExit("Argument of option -e must be a real.\n");
                 opt->e = atof(optarg);
@@ -267,6 +273,11 @@ Pr* getCommandLine( int argc, char** argv)
                 if (optopt == 'c') myExit("Unrecognized option -c, temporal constraint now becomes by default without this\n option.\n");
                 else myExit("Unrecognized option: -%c\n", optopt);
             case ':':
+                if (optopt=='e') {
+                    // Bare "-e" at the end of the command line defaults to k = 3
+                    opt->e = 3;
+                    break;
+                }
                 if (optopt=='v') myExit("Argument of option -v must be either 1 (for using orginal branches to compute\n variance) or 2 (for using branches estimated by LSD to compute variance, i.e LSD\n will be run 2 times: the first time is just used to compute the variance).\n");
                 else myExit("Option -%c requires an operand\n", optopt );
             default:
@@ -573,10 +584,11 @@ void printHelp( void )
     <<FLAT<<"\t" <<BOLD<<"-D " <<LINE<<"outDateFormat\n"
     <<FLAT<<"\t    Specify output date format: 1 for real, 2 for year-month-day. By default the program will guess the format of input dates and uses it for\n"
     <<FLAT<<"\t    output dates.\n"
-    <<FLAT<<"\t" <<BOLD<<"-e " <<LINE<<"TukeyFenceK\n"
-    <<FLAT<<"\t   Detect outlier nodes before dating; their dates are set to unknown and re-estimated. A node is an outlier if its residual\n"
-    <<FLAT<<"\t   in a robust root-to-tip regression is greater than Q3 + " <<LINE<<"TukeyFenceK" <<FLAT<<" x (Q3 - Q1) (Tukey's fence). Usual values are 1.5 or 3;\n"
-    <<FLAT<<"\t   a bigger value detects fewer outliers. Nodes with only a lower or an upper bound date are not tested.\n"
+    <<FLAT<<"\t" <<BOLD<<"-e " <<LINE<<"[TukeyFenceK]\n"
+    <<FLAT<<"\t   Detect outlier nodes before dating; their dates are set to unknown and re-estimated. A node is an outlier if its signed\n"
+    <<FLAT<<"\t   weighted residual in a robust root-to-tip regression is < Q1 - " <<LINE<<"k" <<FLAT<<" x (Q3 - Q1) or > Q3 + " <<LINE<<"k" <<FLAT<<" x (Q3 - Q1) (double\n"
+    <<FLAT<<"\t   Tukey's fence). Default k is 3 when -e is given without a value (usual values: 1.5, 2, or 3; larger detects fewer outliers).\n"
+    <<FLAT<<"\t   Nodes with only a lower or an upper bound date are not tested.\n"
     <<FLAT<<"\t" <<BOLD<<"-E\n"
     <<FLAT<<"\t   Use this option if you want to estimate the rate of internal and external branches separately.\n"
     <<FLAT<<"\t" <<BOLD<<"-f " <<LINE<<"samplingNumberCI or bootstrapTreeFile\n"

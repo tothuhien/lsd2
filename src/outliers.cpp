@@ -477,17 +477,19 @@ bool median_rate(Pr* pr,Node** nodes, vector<double> dates, vector<int>* samples
       rate = median(rates);
       cout<<"Robust regression rate: "<<rate<<endl;
       double intercept = mean_path - rate*mean_date;
+      // Signed weighted residuals: (y - yhat) / sqrt(max(yhat, 0) + b)
       for (int i=0;i<paths.size();i++){
         if (nodes[tab[i]]->type=='p'){
-          residus_min[i] = (paths[i]-(rate*dates[i]+intercept))*(paths[i]-(rate*dates[i]+intercept))/(max(rate*dates[i]+intercept,0.)+pr->b);
+          double yhat = rate*dates[i]+intercept;
+          residus_min[i] = (paths[i]-yhat)/sqrt(max(yhat,0.)+pr->b);
           residus_max[i] = residus_min[i];
         } else if (nodes[tab[i]]->type=='b'){
           double date_min = nodes[tab[i]]->lower;
           double date_max = nodes[tab[i]]->upper;
-          //residus_min[i] = (paths[i]-(rate*date_min+intercept))*(paths[i]-(rate*date_min+intercept));
-          //residus_max[i] = (paths[i]-(rate*date_max+intercept))*(paths[i]-(rate*date_max+intercept));
-          residus_min[i] = (paths[i]-(rate*date_min+intercept))*(paths[i]-(rate*date_min+intercept))/(max(rate*date_min+intercept,0.)+pr->b);
-          residus_max[i] = (paths[i]-(rate*date_max+intercept))*(paths[i]-(rate*date_max+intercept))/(max(rate*date_max+intercept,0.)+pr->b);
+          double yhat_min = rate*date_min+intercept;
+          double yhat_max = rate*date_max+intercept;
+          residus_min[i] = (paths[i]-yhat_min)/sqrt(max(yhat_min,0.)+pr->b);
+          residus_max[i] = (paths[i]-yhat_max)/sqrt(max(yhat_max,0.)+pr->b);
         }
       }
     }
@@ -501,18 +503,24 @@ vector<int> outliers_rooted(Pr* pr,Node** nodes,vector<int>* samples, vector<dou
   vector<double> residus_max(dates.size());
   consistent = median_rate(pr,nodes,dates, samples,addInternalDates,tab, residus_min, residus_max);
   vector<int> outliers;
-  //Tukey fence
+  // Double Tukey fence (< Q1 - k*IQR or > Q3 + k*IQR) on signed weighted residuals
   double Q1_min,Q3_min;
   quantile(residus_min,Q1_min,Q3_min);
-  double Q1_max,Q3_max;
+  double low_min = Q1_min - pr->e*(Q3_min-Q1_min);
+  double high_min = Q3_min + pr->e*(Q3_min-Q1_min);
+  double Q1_max=0,Q3_max=0,low_max=0,high_max=0;
   if (both){
     quantile(residus_max,Q1_max,Q3_max);
+    low_max = Q1_max - pr->e*(Q3_max-Q1_max);
+    high_max = Q3_max + pr->e*(Q3_max-Q1_max);
   }
   for (int i=0;i<dates.size();i++) {
-    if ((residus_min[i]>Q3_min+pr->e*(Q3_min-Q1_min)) &&
-      (!both || residus_max[i]>Q3_max+pr->e*(Q3_max-Q1_max))){
+    // Bounded dates ('b') are flagged only if both endpoints fall outside the same side
+    bool is_low = (residus_min[i] < low_min) && (!both || residus_max[i] < low_max);
+    bool is_high = (residus_min[i] > high_min) && (!both || residus_max[i] > high_max);
+    if (is_low || is_high){
         outliers.push_back(tab[i]);
-    } 
+    }
   }
   return outliers;
 }
